@@ -74,3 +74,59 @@ export function compareModels(transactions: Transaction[], products: Product[], 
     },
   };
 }
+
+/** What the owner's own records show when circular and linear activity are compared. */
+export interface Proof {
+  /** Average income per sale: one-off sales vs circular sales, in the window. null when either has none. */
+  avgSale: { linear: number; circular: number } | null;
+  /**
+   * Months of the last 12 with income, split into the more circular half and the less circular half
+   * (by share of income from circular activities), with the average profit margin of each half.
+   * null with fewer than two months of income, or when every month has the same circular share.
+   */
+  months: { more: { months: number; share: number; margin: number }; less: { months: number; share: number; margin: number } } | null;
+  monthsWithIncome: number;
+}
+
+const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+
+export function proofFromRecords(transactions: Transaction[], w: Window, today: Date): Proof {
+  const lin: number[] = [];
+  const circ: number[] = [];
+  for (const t of transactions) {
+    if (t.type !== 'inflow' || FINANCING_CATEGORIES.has(t.category) || !inWindow(t.date, w)) continue;
+    (CIRCULAR_INCOME_CATEGORIES.has(t.category) ? circ : lin).push(t.amount);
+  }
+  const avgSale = lin.length && circ.length ? { linear: avg(lin), circular: avg(circ) } : null;
+
+  const months: { share: number; margin: number }[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const from = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    const to = new Date(from.getFullYear(), from.getMonth() + 1, 0);
+    let income = 0;
+    let circular = 0;
+    let costs = 0;
+    for (const t of transactions) {
+      if (!inWindow(t.date, { from, to })) continue;
+      if (t.type === 'outflow') costs += t.amount;
+      else if (!FINANCING_CATEGORIES.has(t.category)) {
+        income += t.amount;
+        if (CIRCULAR_INCOME_CATEGORIES.has(t.category)) circular += t.amount;
+      }
+    }
+    if (income > 0) months.push({ share: (100 * circular) / income, margin: (100 * (income - costs)) / income });
+  }
+  let split: Proof['months'] = null;
+  if (months.length >= 2) {
+    const sorted = [...months].sort((a, b) => b.share - a.share);
+    const half = Math.floor(sorted.length / 2);
+    const more = sorted.slice(0, half);
+    const less = sorted.slice(sorted.length - half);
+    if (avg(more.map((m) => m.share)) > avg(less.map((m) => m.share)))
+      split = {
+        more: { months: more.length, share: avg(more.map((m) => m.share)), margin: avg(more.map((m) => m.margin)) },
+        less: { months: less.length, share: avg(less.map((m) => m.share)), margin: avg(less.map((m) => m.margin)) },
+      };
+  }
+  return { avgSale, months: split, monthsWithIncome: months.length };
+}

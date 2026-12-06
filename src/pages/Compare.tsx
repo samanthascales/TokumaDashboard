@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, Check, ExternalLink, Repeat } from 'lucide-react';
+import { ArrowRight, Check, Repeat } from 'lucide-react';
 import { useStore } from '../store/AppStore';
-import { fmtKg, fmtMoney, fmtPct } from '../lib/format';
+import { fmtKg, fmtMoney, fmtPct, startOfToday } from '../lib/format';
 import { lastNDays } from '../lib/metrics';
-import { circularPct, compareModels, type LoopKey, type Split } from '../lib/compare';
+import { circularPct, compareModels, proofFromRecords, type LoopKey, type Split } from '../lib/compare';
 import { useLang, useT } from '../i18n';
 import { Card, EmptyState, PageHeader, Segmented, StatCard, Term } from '../components/ui';
 
@@ -84,14 +84,8 @@ export default function Compare() {
     { key: 'recoveredInput', label: t('Use recovered materials') },
   ];
 
-  const BOCCONI = 'https://www.unibocconi.it/en/news/circular-businesses-risk-less-and-reap-higher-returns';
-  const GROWTH = 'https://www.mckinsey.com/capabilities/sustainability/our-insights/europes-circular-economy-opportunity';
-  const bocconi = t('Bocconi University, Ellen MacArthur Foundation, Intesa Sanpaolo (2021), 222 European companies');
-  const evidence: { value: string; label: string; source: string; href: string }[] = [
-    { value: '0.04% vs 0.5%', label: t('Chance of defaulting on debt within a year: the most circular firms compared with the least circular'), source: bocconi, href: BOCCONI },
-    { value: '0.22 vs −0.73', label: t('Return for the risk taken (Treynor ratio): the most circular firms compared with the least circular'), source: bocconi, href: BOCCONI },
-    { value: '−32%', label: t('New material used in Europe by 2030 on a circular path, with up to €1.8 trillion a year in net benefits'), source: t('Ellen MacArthur Foundation, McKinsey, SUN: Growth Within (2015)'), href: GROWTH },
-  ];
+  const proof = useMemo(() => proofFromRecords(transactions, lastNDays(Number(period)), startOfToday()), [transactions, period]);
+  const marginDiff = proof.months ? proof.months.more.margin - proof.months.less.margin : 0;
 
   return (
     <div className="animate-page-in">
@@ -197,24 +191,69 @@ export default function Compare() {
         </>
       )}
 
-      <section className="mt-12">
-        <p className="eyebrow">{t('Evidence')}</p>
-        <h2 className="mt-2 text-2xl font-bold tracking-tight">{t('What research shows')}</h2>
-        <p className="muted mt-1 text-[15px]">{t('Studies of companies find that circular businesses carry less risk and earn better returns for that risk.')}</p>
-        <div className="mt-5 grid gap-4 md:grid-cols-3" data-testid="compare-evidence">
-          {evidence.map((e) => (
-            <Card key={e.value} className="flex flex-col p-6">
-              <p className="text-3xl font-bold tracking-tight tabular-nums text-gray-950 dark:text-white" dir="ltr">
-                {e.value}
-              </p>
-              <p className="mt-3 text-sm text-gray-700 dark:text-gray-300">{e.label}</p>
-              <a href={e.href} target="_blank" rel="noreferrer" className="mt-auto inline-flex items-start gap-1.5 pt-4 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
-                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {e.source}
-              </a>
-            </Card>
-          ))}
+      <section className="mt-12" data-testid="compare-proof">
+        <p className="eyebrow">{t('Proof from your records')}</p>
+        <h2 className="mt-2 text-2xl font-bold tracking-tight">{t('What your numbers show')}</h2>
+        <p className="muted mt-1 text-[15px]">{t('Worked out only from what you record. The more you record, the stronger the proof.')}</p>
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          <Card className="p-6" data-testid="proof-months">
+            <p className="font-semibold">
+              <Term label={t('Profit margin: more circular months vs less circular months')}>
+                {t('Your months with sales in the last 12 months, split in two: the half with the most circular income and the half with the least. Profit margin is the share of sales you kept as profit.')}
+              </Term>
+            </p>
+            {proof.months ? (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-brand-50 p-4 dark:bg-brand-500/10">
+                    <p className="text-xs font-semibold text-brand-700 dark:text-brand-300">{t('More circular months')}</p>
+                    <p className="mt-2 text-3xl font-bold tabular-nums text-brand-800 dark:text-brand-200">{fmtPct(proof.months.more.margin, 0)}</p>
+                    <p className="muted mt-1 text-xs">{t('{count} months · {pct} circular income', { count: proof.months.more.months, pct: fmtPct(proof.months.more.share, 0) })}</p>
+                  </div>
+                  <div className="rounded-xl bg-paper-100 p-4 dark:bg-white/[0.03]">
+                    <p className="text-xs font-semibold text-gray-500">{t('Less circular months')}</p>
+                    <p className="mt-2 text-3xl font-bold tabular-nums">{fmtPct(proof.months.less.margin, 0)}</p>
+                    <p className="muted mt-1 text-xs">{t('{count} months · {pct} circular income', { count: proof.months.less.months, pct: fmtPct(proof.months.less.share, 0) })}</p>
+                  </div>
+                </div>
+                <p className="mt-4 text-sm" data-testid="proof-months-text">
+                  {Math.abs(marginDiff) < 0.5
+                    ? t('Your profit margin was about the same in both.')
+                    : marginDiff > 0
+                      ? t('Your profit margin was {pts} points higher in your more circular months.', { pts: Math.round(marginDiff) })
+                      : t('Your profit margin was {pts} points lower in your more circular months. New circular work can take time to pay back; keep recording to see the trend.', { pts: Math.round(-marginDiff) })}
+                </p>
+              </>
+            ) : (
+              <p className="muted mt-4 text-sm">{t('After two months with sales, this compares your more circular months with your less circular ones.')}</p>
+            )}
+          </Card>
+          <Card className="p-6" data-testid="proof-sale">
+            <p className="font-semibold">{t('Average sale: circular vs one-off')}</p>
+            {proof.avgSale ? (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-brand-50 p-4 dark:bg-brand-500/10">
+                    <p className="text-xs font-semibold text-brand-700 dark:text-brand-300">{t('Circular sale')}</p>
+                    <p className="mt-2 text-3xl font-bold tabular-nums text-brand-800 dark:text-brand-200">{fmtMoney(proof.avgSale.circular)}</p>
+                  </div>
+                  <div className="rounded-xl bg-paper-100 p-4 dark:bg-white/[0.03]">
+                    <p className="text-xs font-semibold text-gray-500">{t('One-off sale')}</p>
+                    <p className="mt-2 text-3xl font-bold tabular-nums">{fmtMoney(proof.avgSale.linear)}</p>
+                  </div>
+                </div>
+                <p className="mt-4 text-sm" data-testid="proof-sale-text">
+                  {proof.avgSale.circular >= proof.avgSale.linear
+                    ? t('Each circular sale brings in {amount} more than a one-off sale, on average.', { amount: fmtMoney(proof.avgSale.circular - proof.avgSale.linear) })
+                    : t('Each circular sale brings in {amount} less than a one-off sale, on average, but it earns again from things that already exist.', { amount: fmtMoney(proof.avgSale.linear - proof.avgSale.circular) })}
+                </p>
+              </>
+            ) : (
+              <p className="muted mt-4 text-sm">{t('Record at least one one-off sale and one repair, resale, rental or take-back sale to compare them.')}</p>
+            )}
+          </Card>
         </div>
-        <p className="muted mt-3 text-xs">{t('These studies cover larger companies. The numbers at the top of this page are the evidence for your own business.')}</p>
+        <p className="muted mt-3 text-xs">{t('These compare your own months and sales. They show what happened in your business; other things can affect the results too.')}</p>
       </section>
 
       <Card className="mt-10 p-6">

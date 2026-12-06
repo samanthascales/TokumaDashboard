@@ -69,14 +69,16 @@ await step('waste splits landfill from recycling, and the summary averages the p
   if (!(await page.getByTestId('compare-next').innerText()).toLowerCase().includes('income')) throw new Error('next step is not income');
 });
 
-await step('loops the records show are ticked; research evidence links to its sources', async () => {
+await step('loops the records show are ticked; proof comes from the owner\'s records', async () => {
   const used = await page.getByTestId('compare-loops').locator('li[data-used="true"]').allInnerTexts();
   const joined = used.join(' | ');
   if (!joined.includes('Repair') || !joined.includes('Recycle or compost') || joined.includes('Resell')) throw new Error(joined);
-  const ev = page.getByTestId('compare-evidence');
-  if (!(await ev.innerText()).includes('0.04% vs 0.5%')) throw new Error('evidence missing');
-  if ((await ev.locator('a[href^="https://"]').count()) !== 3) throw new Error('evidence sources missing');
-  if (await page.getByText('Business model canvas').count()) throw new Error('canvas still shown');
+  // Average sale: the $20 repair against the $80 one-off sale.
+  const sale = await page.getByTestId('proof-sale-text').innerText();
+  if (!sale.includes('$60 less')) throw new Error('sale: ' + sale);
+  // All sales are in one month, so there are not yet two months to compare.
+  if (!(await page.getByTestId('proof-months').innerText()).includes('After two months with sales')) throw new Error('months comparison shown too early');
+  if (await page.getByText('What research shows').count()) throw new Error('research section still shown');
   await page.screenshot({ path: SP + '/compare.png', fullPage: true });
 });
 

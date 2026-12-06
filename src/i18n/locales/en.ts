@@ -5,6 +5,7 @@ import type { Dict } from '..';
 export const en: Dict = {
   // Material type stored as "Virgin"; shown in plain words.
   Virgin: 'New material',
+  '{count} months · {pct} circular income': { one: '{count} month · {pct} circular income', other: '{count} months · {pct} circular income' },
   '{count} payments': { one: '{count} payment', other: '{count} payments' },
   '{count} more suggestions': { one: '{count} more suggestion', other: '{count} more suggestions' },
   '{count} materials found. Check them before adding.': { one: '{count} material found. Check it before adding.', other: '{count} materials found. Check them before adding.' },
