@@ -1,23 +1,26 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, Check, ChevronDown, Repeat } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Repeat } from 'lucide-react';
 import { useStore } from '../store/AppStore';
 import { fmtKg, fmtMoney, fmtPct } from '../lib/format';
 import { lastNDays } from '../lib/metrics';
 import { circularPct, compareModels, type LoopKey, type Split } from '../lib/compare';
 import { useLang, useT } from '../i18n';
-import { Card, CardHeader, EmptyState, PageHeader, Segmented, Term } from '../components/ui';
+import { Card, EmptyState, PageHeader, Segmented, StatCard, Term } from '../components/ui';
 
 type Period = '30' | '90' | '365';
 type PartKey = 'income' | 'materials' | 'waste';
 
-/** A bar split into the linear part (grey) and the circular part (green). */
-function SplitBar({ s, testId }: { s: Split; testId?: string }) {
-  const pct = circularPct(s);
+/** One side of a comparison row: the amount, its share and a bar. */
+function Side({ amount, share, circular }: { amount: string; share: number; circular?: boolean }) {
   return (
-    <div className="flex h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10" data-testid={testId} dir="ltr">
-      <span className="h-full bg-brand-600 transition-all duration-700 dark:bg-brand-400" style={{ width: `${pct}%` }} />
+    <div className={clsx('rounded-xl p-4', circular ? 'bg-brand-50 dark:bg-brand-500/10' : 'bg-paper-100 dark:bg-white/[0.03]')}>
+      <p className={clsx('text-2xl font-bold tabular-nums tracking-tight', circular ? 'text-brand-800 dark:text-brand-200' : 'text-gray-900 dark:text-gray-100')}>{amount}</p>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white dark:bg-white/10" dir="ltr">
+        <span className={clsx('block h-full rounded-full transition-all duration-700', circular ? 'bg-brand-600 dark:bg-brand-400' : 'bg-gray-500')} style={{ width: `${share}%` }} />
+      </div>
+      <p className="muted mt-1.5 text-xs tabular-nums">{fmtPct(share, 0)}</p>
     </div>
   );
 }
@@ -27,7 +30,6 @@ export default function Compare() {
   useLang();
   const { transactions, products, wasteLog, profile } = useStore();
   const [period, setPeriod] = useState<Period>('90');
-  const [canvasOpen, setCanvasOpen] = useState(false);
   const cmp = useMemo(() => compareModels(transactions, products, wasteLog, lastNDays(Number(period))), [transactions, products, wasteLog, period]);
   const services = profile.offering === 'services';
 
@@ -71,6 +73,7 @@ export default function Compare() {
   ];
   const measured = parts.filter((p) => p.s);
   const weakest = measured.length ? measured.reduce((a, b) => (circularPct(a.s!) <= circularPct(b.s!) ? a : b)) : null;
+  const keptKg = (cmp.materials?.circular ?? 0) + (cmp.waste?.circular ?? 0);
 
   const loops: { key: LoopKey; label: string }[] = [
     { key: 'repair', label: t('Repair') },
@@ -81,24 +84,20 @@ export default function Compare() {
     { key: 'recoveredInput', label: t('Use recovered materials') },
   ];
 
-  const canvas: [string, string, string][] = [
-    [t('Customers'), t('People who buy new items'), t('Buyers of new, repaired and second-hand items, and people who bring old ones back')],
-    [t('What you offer'), t('A new product or a one-time service'), t('Something that lasts, can be repaired, resold or returned')],
-    [t('How you reach them'), t('Shop, market, online store'), t('The same, plus repair drop-off, resale listings and return points')],
-    [t('Relationship'), t('One sale, then little contact'), t('Ongoing: repairs, trade-ins, refills, memberships')],
-    [t('How you earn'), t('Selling each item once'), t('Sales plus repair fees, resale, rental and selling recovered material')],
-    [t('What you need'), t('New raw materials and stock'), t('Recovered materials, repair skills, records of what you sold')],
-    [t('What you do'), t('Buy, make, sell'), t('Design to last, repair, refurbish, collect and sort')],
-    [t('Partners'), t('Suppliers and delivery'), t('Also repair shops, recyclers, collectors and resale platforms')],
-    [t('Costs'), t('Materials, labour, waste disposal'), t('Often cheaper recovered materials, collection and repair work, less disposal')],
-    [t('Take-back'), t('None: the product leaves for good'), t('How used products and offcuts come back to you')],
+  const BOCCONI = 'https://www.unibocconi.it/en/news/circular-businesses-risk-less-and-reap-higher-returns';
+  const GROWTH = 'https://www.mckinsey.com/capabilities/sustainability/our-insights/europes-circular-economy-opportunity';
+  const bocconi = t('Bocconi University, Ellen MacArthur Foundation, Intesa Sanpaolo (2021), 222 European companies');
+  const evidence: { value: string; label: string; source: string; href: string }[] = [
+    { value: '0.04% vs 0.5%', label: t('Chance of defaulting on debt within a year: the most circular firms compared with the least circular'), source: bocconi, href: BOCCONI },
+    { value: '0.22 vs −0.73', label: t('Return for the risk taken (Treynor ratio): the most circular firms compared with the least circular'), source: bocconi, href: BOCCONI },
+    { value: '−32%', label: t('New material used in Europe by 2030 on a circular path, with up to €1.8 trillion a year in net benefits'), source: t('Ellen MacArthur Foundation, McKinsey, SUN: Growth Within (2015)'), href: GROWTH },
   ];
 
   return (
     <div className="animate-page-in">
       <PageHeader
         title={t('Linear vs circular')}
-        sub={t('How much of your business works as “make, sell, throw away”, and how much keeps things in use.')}
+        sub={t('Your business in two columns: what runs as “make, sell, throw away”, and what keeps things in use.')}
         actions={
           <Segmented<Period>
             value={period}
@@ -112,142 +111,130 @@ export default function Compare() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-1" data-testid="compare-summary">
-          <CardHeader title={<Term label={t('Your business today')}>{t('The average circular share of the parts below that have data.')}</Term>} />
-          <div className="px-5 pb-5 pt-3">
-            {cmp.circularShare === null ? (
-              <EmptyState
-                className="!py-6"
-                icon={<Repeat className="h-6 w-6" />}
-                title={t('Nothing to compare yet')}
-                body={t('Record sales, products with materials, or waste, and this page shows which parts of your business are linear and which are circular.')}
-              />
-            ) : (
-              <>
-                <p className="text-4xl font-semibold tabular-nums" data-testid="compare-share">
-                  {fmtPct(cmp.circularShare, 0)}
-                </p>
-                <p className="muted mt-1 text-sm">{t('circular · {pct} linear', { pct: fmtPct(100 - cmp.circularShare, 0) })}</p>
-                <div className="mt-4">
-                  <SplitBar s={{ linear: 100 - cmp.circularShare, circular: cmp.circularShare }} />
-                </div>
-                {weakest && circularPct(weakest.s!) < 100 && (
-                  <div className="mt-5 rounded-xl bg-brand-50 p-4 dark:bg-brand-500/10" data-testid="compare-next">
-                    <p className="text-sm font-semibold">{t('Your next step: {part}', { part: weakest.title.toLowerCase() })}</p>
-                    <p className="muted mt-1 text-sm">{weakest.tip}</p>
-                    <Link to={weakest.to} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
-                      {t('Go there')} <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
-                    </Link>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+      {cmp.circularShare === null ? (
+        <Card>
+          <EmptyState
+            icon={<Repeat className="h-6 w-6" />}
+            title={t('Nothing to compare yet')}
+            body={t('Record sales, products with materials, or waste, and this page shows which parts of your business are linear and which are circular.')}
+            action={
+              <Link to="/app/money?new=txn" className="btn-primary">
+                {t('Record a sale')}
+              </Link>
+            }
+          />
         </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <StatCard
+              testId="compare-summary"
+              label={<Term label={t('Circular share of your business')}>{t('The average circular share of income, materials and waste, for the parts that have data.')}</Term>}
+              value={<span data-testid="compare-share">{fmtPct(cmp.circularShare, 0)}</span>}
+              note={t('{pct} linear', { pct: fmtPct(100 - cmp.circularShare, 0) })}
+            />
+            <StatCard label={t('Income from circular activities')} value={fmtMoney(cmp.income?.circular ?? 0)} note={cmp.income ? t('{pct} of your income', { pct: fmtPct(circularPct(cmp.income), 0) }) : undefined} />
+            <StatCard label={t('Material kept in use')} value={fmtKg(keptKg)} note={t('Recovered material used, plus waste reused or recycled')} />
+          </div>
 
-        <Card className="lg:col-span-2">
-          <CardHeader title={t('Where you are linear and where you are circular')} sub={t('Grey is linear. Green is circular.')} />
-          <div className="divide-y divide-gray-100 px-5 pb-2 dark:divide-white/5">
-            {parts.map((p) => (
-              <div key={p.key} className="py-4" data-testid={`compare-${p.key}`}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-semibold">
-                    <Term label={p.title}>{p.help}</Term>
-                  </p>
-                  {p.s && <span className="text-sm font-semibold tabular-nums">{t('{pct} circular', { pct: fmtPct(circularPct(p.s), 0) })}</span>}
-                </div>
-                {p.s ? (
-                  <>
-                    <div className="mt-2">
-                      <SplitBar s={p.s} />
-                    </div>
-                    <div className="muted mt-1.5 flex justify-between gap-3 text-xs">
-                      <span>
-                        {p.linLabel}: <span className="font-semibold tabular-nums">{p.fmt(p.s.linear)}</span>
-                      </span>
-                      <span className="text-end">
-                        {p.circLabel}: <span className="font-semibold tabular-nums">{p.fmt(p.s.circular)}</span>
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="muted mt-1 text-sm">
-                    {p.empty}{' '}
-                    {!(services && p.key === 'materials') && (
-                      <Link to={p.to} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">
-                        {t('Go there')}
-                      </Link>
+          <Card className="mt-6 overflow-hidden">
+            <div className="border-b border-paper-200 px-6 py-5 dark:border-white/5">
+              <h2 className="text-lg font-semibold">{t('Your business in both models')}</h2>
+              <p className="muted mt-1 text-sm">{t('The same records, split into what is linear and what is circular.')}</p>
+            </div>
+            <div className="hidden grid-cols-[1.1fr_1fr_1fr] gap-4 px-6 pt-5 md:grid">
+              <span />
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-gray-500">{t('Linear')}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">{t('Circular')}</p>
+            </div>
+            <div className="divide-y divide-paper-200 dark:divide-white/5">
+              {parts.map((p) => (
+                <div key={p.key} className="grid gap-4 px-6 py-5 md:grid-cols-[1.1fr_1fr_1fr] md:items-center" data-testid={`compare-${p.key}`}>
+                  <div>
+                    <p className="font-semibold">
+                      <Term label={p.title}>{p.help}</Term>
+                    </p>
+                    {p.s ? (
+                      <p className="mt-1 text-sm font-semibold text-brand-700 dark:text-brand-300">{t('{pct} circular', { pct: fmtPct(circularPct(p.s), 0) })}</p>
+                    ) : (
+                      <p className="muted mt-1 text-sm">
+                        {p.empty}{' '}
+                        {!(services && p.key === 'materials') && (
+                          <Link to={p.to} className="font-semibold text-gray-950 underline-offset-2 hover:underline dark:text-white">
+                            {t('Go there')}
+                          </Link>
+                        )}
+                      </p>
                     )}
-                  </p>
-                )}
+                  </div>
+                  {p.s && (
+                    <>
+                      <div>
+                        <p className="muted mb-1.5 text-xs">{p.linLabel}</p>
+                        <Side amount={p.fmt(p.s.linear)} share={100 - circularPct(p.s)} />
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-xs text-brand-700 dark:text-brand-300">{p.circLabel}</p>
+                        <Side amount={p.fmt(p.s.circular)} share={circularPct(p.s)} circular />
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+            {weakest && circularPct(weakest.s!) < 100 && (
+              <div className="flex flex-col gap-3 border-t border-paper-200 bg-paper-50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between dark:border-white/5 dark:bg-white/[0.02]" data-testid="compare-next">
+                <div>
+                  <p className="text-sm font-semibold">{t('Your next step: {part}', { part: weakest.title.toLowerCase() })}</p>
+                  <p className="muted mt-0.5 text-sm">{weakest.tip}</p>
+                </div>
+                <Link to={weakest.to} className="btn-primary shrink-0">
+                  {t('Go there')} <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
+                </Link>
               </div>
-            ))}
-          </div>
-        </Card>
-      </div>
+            )}
+          </Card>
+        </>
+      )}
 
-      <Card className="mt-4">
-        <CardHeader title={t('The two models side by side')} sub={t('A ticked loop is one your records show you already use.')} />
-        <div className="grid gap-4 px-5 pb-5 pt-4 md:grid-cols-2">
-          <div className="rounded-xl border border-gray-200 p-4 dark:border-white/10">
-            <p className="font-semibold">{t('Linear')}</p>
-            <p className="muted text-sm">{t('Take, make, sell once, throw away. Income comes once per item, and waste is only a cost.')}</p>
-            <ol className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
-              {[t('New materials'), t('Make'), t('Sell once'), t('Use'), t('Waste')].map((s, i, a) => (
-                <li key={s} className="flex items-center gap-1.5">
-                  <span className={clsx('rounded-lg px-2.5 py-1', i === a.length - 1 ? 'bg-red-50 font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300' : 'bg-gray-100 dark:bg-white/5')}>{s}</span>
-                  {i < a.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-gray-400 rtl:-scale-x-100" />}
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="rounded-xl border border-brand-200 p-4 dark:border-brand-500/30">
-            <p className="font-semibold">{t('Circular')}</p>
-            <p className="muted text-sm">{t('Products and materials come back and earn again. Each loop is a new income or a cheaper input.')}</p>
-            <ul className="mt-3 grid gap-1.5 text-sm" data-testid="compare-loops">
-              {loops.map((l) => (
-                <li key={l.key} className={clsx('flex items-center gap-2 rounded-lg px-2.5 py-1.5', cmp.loops[l.key] ? 'bg-brand-50 font-semibold dark:bg-brand-500/10' : 'bg-gray-50 dark:bg-white/5')} data-used={cmp.loops[l.key]}>
-                  {cmp.loops[l.key] ? <Check className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" /> : <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300 dark:border-white/20" />}
-                  <span>{l.label}</span>
-                  {!cmp.loops[l.key] && <span className="muted ms-auto whitespace-nowrap text-xs font-normal">{t('Not yet')}</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
+      <section className="mt-12">
+        <p className="eyebrow">{t('Evidence')}</p>
+        <h2 className="mt-2 text-2xl font-bold tracking-tight">{t('What research shows')}</h2>
+        <p className="muted mt-1 text-[15px]">{t('Studies of companies find that circular businesses carry less risk and earn better returns for that risk.')}</p>
+        <div className="mt-5 grid gap-4 md:grid-cols-3" data-testid="compare-evidence">
+          {evidence.map((e) => (
+            <Card key={e.value} className="flex flex-col p-6">
+              <p className="text-3xl font-bold tracking-tight tabular-nums text-gray-950 dark:text-white" dir="ltr">
+                {e.value}
+              </p>
+              <p className="mt-3 text-sm text-gray-700 dark:text-gray-300">{e.label}</p>
+              <a href={e.href} target="_blank" rel="noreferrer" className="mt-auto inline-flex items-start gap-1.5 pt-4 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {e.source}
+              </a>
+            </Card>
+          ))}
         </div>
-      </Card>
+        <p className="muted mt-3 text-xs">{t('These studies cover larger companies. The numbers at the top of this page are the evidence for your own business.')}</p>
+      </section>
 
-      <Card className="mt-4">
-        <button className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start" onClick={() => setCanvasOpen(!canvasOpen)} aria-expanded={canvasOpen} data-testid="compare-canvas-toggle">
-          <div>
-            <h3 className="card-title">{t('Business model canvas: linear vs circular')}</h3>
-            <p className="card-sub mt-0.5">{t('The parts of a business plan, and how each one changes in a circular business.')}</p>
-          </div>
-          <ChevronDown className={clsx('h-5 w-5 shrink-0 transition-transform', canvasOpen && 'rotate-180')} />
-        </button>
-        {canvasOpen && (
-          <div className="overflow-x-auto px-5 pb-5" data-testid="compare-canvas">
-            <table className="w-full text-sm">
-              <thead>
-                <tr>
-                  <th className="th">{t('Part')}</th>
-                  <th className="th">{t('Linear')}</th>
-                  <th className="th">{t('Circular')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {canvas.map(([part, lin, circ]) => (
-                  <tr key={part} className="border-t border-gray-100 align-top dark:border-white/5">
-                    <td className="py-2.5 pe-3 font-semibold">{part}</td>
-                    <td className="muted py-2.5 pe-3">{lin}</td>
-                    <td className="py-2.5">{circ}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <Card className="mt-10 p-6">
+        <h2 className="text-lg font-semibold">{t('Circular habits you already have')}</h2>
+        <p className="muted mt-1 text-sm">{t('Ticked when your records show it in the selected period.')}</p>
+        <ul className="mt-4 flex flex-wrap gap-2 text-sm" data-testid="compare-loops">
+          {loops.map((l) => (
+            <li
+              key={l.key}
+              data-used={cmp.loops[l.key]}
+              className={clsx(
+                'flex items-center gap-2 rounded-full border px-3.5 py-1.5',
+                cmp.loops[l.key] ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-200' : 'border-paper-300 text-gray-500 dark:border-white/10',
+              )}
+            >
+              {cmp.loops[l.key] ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-paper-400 dark:bg-white/20" />}
+              {l.label}
+            </li>
+          ))}
+        </ul>
       </Card>
     </div>
   );

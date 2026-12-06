@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, Bell, UserPen, BriefcaseBusiness, Check, ChevronDown, CloudCheck, CloudOff, Landmark, Loader2, LogOut, Menu, Moon, Search, Settings, Sparkles, Store, Sun, Truck } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronRight, UserPen, BriefcaseBusiness, Check, ChevronDown, CloudCheck, CloudOff, Landmark, Loader2, LogOut, Menu, Moon, Search, Settings, Sparkles, Store, Sun, Truck } from 'lucide-react';
 import { useStore } from '../../store/AppStore';
 import { useCloud } from '../../store/CloudProvider';
 import { useOnClickOutside } from '../../lib/hooks';
@@ -10,7 +10,7 @@ import { Avatar } from '../ui';
 import type { AppNotification } from '../../types';
 import { tk, useT } from '../../i18n';
 import { LanguageMenu } from './LanguageMenu';
-import { openProfile } from './nav';
+import { allPages, openProfile } from './nav';
 
 const notifIcon: Record<AppNotification['kind'], typeof Bell> = {
   stock: AlertTriangle,
@@ -191,16 +191,28 @@ function SyncStatus() {
 
 export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
   const t = useT();
-  const { theme, setThemePref } = useStore();
+  const { theme, setThemePref, profile } = useStore();
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const loc = useLocation();
+  // The page you're on, for the breadcrumb: the longest menu path that matches.
+  const page = [...allPages].filter((p) => loc.pathname === p.to || loc.pathname.startsWith(p.to + '/')).sort((a, b) => b.to.length - a.to.length)[0];
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-gray-200/80 bg-white/80 px-4 backdrop-blur-md dark:border-white/5 dark:bg-ink-950/80 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-paper-300 bg-paper-100/85 px-4 backdrop-blur-md dark:border-white/5 dark:bg-ink-950/80 sm:px-6 lg:px-10">
       <button className="icon-btn lg:hidden" onClick={onMenu} aria-label={t('Open menu')}>
         <Menu className="h-5 w-5" />
       </button>
+      <nav aria-label={t('You are here')} className="hidden min-w-0 items-center gap-2 text-sm xl:flex" data-testid="breadcrumb">
+        <span className="truncate text-gray-500">{profile.businessName || t('Your business')}</span>
+        {page && (
+          <>
+            <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 rtl:-scale-x-100" />
+            <span className="truncate font-semibold text-gray-950 dark:text-gray-100">{t(page.label)}</span>
+          </>
+        )}
+      </nav>
       <button
         onClick={onSearch}
-        className="flex h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-400 transition hover:border-gray-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20"
+        className="flex h-10 min-w-0 max-w-sm flex-1 items-center gap-2 rounded-xl border border-paper-300 bg-white px-3 text-sm text-gray-400 transition hover:border-paper-400 xl:ms-6 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20"
       >
         <Search className="h-4 w-4" />
         <span className="flex-1 truncate text-start">{t('Search products, suppliers, pages…')}</span>

@@ -15,7 +15,7 @@ const aside = () => page.locator('aside');
 await page.goto(B + 'app'); await page.waitForTimeout(1200);
 await step('the menu is one flat list in labelled sections', async () => {
   const names = (await aside().locator('nav > ul > li > a').allInnerTexts()).map((x) => x.trim());
-  const want = ['Dashboard', 'Revenue & expenses', 'Products', 'Circularity', 'Linear vs circular', 'Reports', 'Funding', 'Learn', 'Settings'];
+  const want = ['Dashboard', 'Revenue & expenses', 'Products', 'Forms & taxes', 'Circularity', 'Linear vs circular', 'Reports', 'Funding', 'Learn', 'Settings'];
   if (want.join('|') !== names.join('|')) throw new Error('menu is ' + names.join(', '));
   if (await aside().locator('nav button[aria-expanded]').count()) throw new Error('menu still has expandable groups');
   const headings = (await aside().locator('nav li[role="presentation"]').allInnerTexts()).map((x) => x.trim().toLowerCase());

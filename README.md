@@ -170,7 +170,7 @@ psql -d scratch -f supabase/tests/local_auth_stub.sql -f supabase/migrations/001
 ## Testing
 
 ```bash
-npm run test:e2e      # 121 browser checks across 13 suites
+npm run test:e2e      # 129 browser checks across 14 suites
 npm run i18n:check    # every language has every text
 ```
 

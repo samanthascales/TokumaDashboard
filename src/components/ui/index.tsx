@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
+import { useLocation } from 'react-router-dom';
+import { sectionFor } from '../layout/nav';
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { useCountUp } from '../../lib/hooks';
 import { useStore } from '../../store/AppStore';
@@ -32,18 +34,33 @@ export function CardHeader({ title, sub, right, className }: { title: ReactNode;
   );
 }
 
-export function PageHeader({ title, sub, actions, children }: { title: string; sub?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+export function PageHeader({ title, sub, actions, children, eyebrow }: { title: string; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: string }) {
+  const t = useT();
+  const loc = useLocation();
+  const section = eyebrow ?? sectionFor(loc.pathname);
   return (
-    <div className="mb-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {sub && <p className="muted mt-1 text-sm">{sub}</p>}
+          {section && <p className="eyebrow mb-2">{t(section)}</p>}
+          <h1 className="text-3xl font-bold tracking-tight text-gray-950 sm:text-[2.5rem] sm:leading-tight dark:text-white">{title}</h1>
+          {sub && <p className="muted mt-2 text-[15px]">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {children}
     </div>
+  );
+}
+
+/** A large number card in the style of the dashboard's headline figures. */
+export function StatCard({ label, value, note, testId }: { label: ReactNode; value: ReactNode; note?: ReactNode; testId?: string }) {
+  return (
+    <Card className="p-6" data-testid={testId}>
+      <p className="text-sm text-gray-600 dark:text-gray-400">{label}</p>
+      <p className="mt-4 text-4xl font-bold tracking-tight tabular-nums text-gray-950 dark:text-white">{value}</p>
+      {note && <p className="mt-3 text-xs font-medium text-brand-700 dark:text-brand-300">{note}</p>}
+    </Card>
   );
 }
 

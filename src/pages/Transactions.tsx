@@ -15,7 +15,7 @@ import { Badge, Card, EmptyState, Field, Modal, PageHeader, Segmented, TableSkel
 import type { Transaction } from '../types';
 
 const INFLOW_CATS = [tk('Product sale'), tk('Service sale'), tk('Repair service'), tk('Resale / second-hand'), tk('Rental'), tk('Take-back / refurbish'), tk('Recycling service'), tk('Other income'), tk('Grant'), tk('Loan')];
-const OUTFLOW_CATS = [tk('Materials'), tk('Logistics'), tk('Payroll'), tk('Rent & utilities'), tk('Marketing'), tk('Packaging'), tk('Inventory purchase'), tk('Other expense')];
+const OUTFLOW_CATS = [tk('Materials'), tk('Logistics'), tk('Payroll'), tk('Rent & utilities'), tk('Marketing'), tk('Packaging'), tk('Inventory purchase'), tk('Contractors'), tk('Other expense')];
 const PAGE = 15;
 
 function AddTransactionModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -31,6 +31,7 @@ function AddTransactionModal({ open, onClose }: { open: boolean; onClose: () => 
   const [customerId, setCustomerId] = useState('');
   const [newCustomer, setNewCustomer] = useState('');
   const [date, setDate] = useState(toISO(startOfToday()));
+  const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
 
   const isSale = type === 'inflow' && category === 'Product sale';
@@ -46,6 +47,7 @@ function AddTransactionModal({ open, onClose }: { open: boolean; onClose: () => 
       setTouched(false);
       setQuantity(1);
       setNewCustomer('');
+      setNote('');
     }
   }, [open]);
 
@@ -57,7 +59,7 @@ function AddTransactionModal({ open, onClose }: { open: boolean; onClose: () => 
     let cid = customerId || undefined;
     if (customerId === '__new' && newCustomer.trim()) cid = addCustomer({ name: newCustomer.trim(), email: `${newCustomer.trim().toLowerCase().replace(/\s+/g, '.')}@example.com`, city: '—' });
     else if (customerId === '__new') cid = undefined;
-    const txn: Omit<Transaction, 'id'> = { type, category, amount, date, ...(isSale ? { productId, quantity, customerId: cid } : {}) };
+    const txn: Omit<Transaction, 'id'> = { type, category, amount, date, ...(isSale ? { productId, quantity, customerId: cid } : {}), ...(!isSale && note.trim() ? { note: note.trim() } : {}) };
     addTransaction(txn);
     onClose();
   };
@@ -135,6 +137,11 @@ function AddTransactionModal({ open, onClose }: { open: boolean; onClose: () => 
                 </Field>
               )}
             </>
+          )}
+          {!isSale && (
+            <Field label={category === 'Contractors' ? t('Paid to (contractor name)') : t('Note (optional)')} hint={category === 'Contractors' ? t('Used to prepare 1099-NEC forms in Forms & taxes.') : undefined} className="sm:col-span-2">
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
           )}
           <Field label={t('Amount ($)')} error={touched && amount <= 0 ? t('Amount must be greater than 0') : null} hint={isSale ? t('Auto-filled from price × quantity') : undefined} className="sm:col-span-2">
             <input type="number" min={0} step="0.01" className={clsx('input', touched && amount <= 0 && 'input-error')} value={amount || ''} onChange={(e) => setAmount(+e.target.value)} />

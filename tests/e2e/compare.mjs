@@ -69,13 +69,14 @@ await step('waste splits landfill from recycling, and the summary averages the p
   if (!(await page.getByTestId('compare-next').innerText()).toLowerCase().includes('income')) throw new Error('next step is not income');
 });
 
-await step('loops the records show are ticked; the canvas opens', async () => {
+await step('loops the records show are ticked; research evidence links to its sources', async () => {
   const used = await page.getByTestId('compare-loops').locator('li[data-used="true"]').allInnerTexts();
   const joined = used.join(' | ');
   if (!joined.includes('Repair') || !joined.includes('Recycle or compost') || joined.includes('Resell')) throw new Error(joined);
-  await page.getByTestId('compare-canvas-toggle').click();
-  const c = await page.getByTestId('compare-canvas').innerText();
-  if (!c.includes('How you earn') || !c.includes('Take-back')) throw new Error('canvas: ' + c.slice(0, 80));
+  const ev = page.getByTestId('compare-evidence');
+  if (!(await ev.innerText()).includes('0.04% vs 0.5%')) throw new Error('evidence missing');
+  if ((await ev.locator('a[href^="https://"]').count()) !== 3) throw new Error('evidence sources missing');
+  if (await page.getByText('Business model canvas').count()) throw new Error('canvas still shown');
   await page.screenshot({ path: SP + '/compare.png', fullPage: true });
 });
 
