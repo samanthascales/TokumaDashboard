@@ -32,7 +32,7 @@ export function AppLayout() {
       <div className="lg:ps-64">
         <SupportBanner />
         <Topbar onMenu={() => setMenu(true)} onSearch={() => setPalette(true)} />
-        <main key={loc.pathname} className="mx-auto max-w-[1440px] animate-page-in px-4 py-6 sm:px-6 lg:px-8">
+        <main key={loc.pathname} className="mx-auto max-w-[1440px] animate-page-in px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
           <Outlet />
         </main>
       </div>

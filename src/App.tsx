@@ -16,6 +16,8 @@ import SharedReport from './pages/SharedReport';
 import Products from './pages/Products';
 import Transactions from './pages/Transactions';
 import Circularity from './pages/Circularity';
+import Compare from './pages/Compare';
+import Forms from './pages/Forms';
 import SupplyChain from './pages/SupplyChain';
 import Funding from './pages/Funding';
 import Customers from './pages/Customers';
@@ -66,6 +68,8 @@ export default function App() {
               <Route path="products/inventory" element={<Products view="inventory" />} />
               <Route path="products/suppliers" element={<SupplyChain view="overview" />} />
               <Route path="circularity" element={<Circularity />} />
+              <Route path="compare" element={<Compare />} />
+              <Route path="forms" element={<Forms />} />
               <Route path="reports" element={<Reports />} />
               <Route path="share" element={<Share />} />
               <Route path="learn" element={<Education />} />

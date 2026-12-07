@@ -4,12 +4,13 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
-      fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+      fontFamily: { sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
       colors: {
         brand: {
           50: '#E8F5F0', 100: '#CDEBE0', 200: '#9FE1CB', 300: '#5DCAA5', 400: '#2FB488',
           500: '#1D9E75', 600: '#0F6E56', 700: '#0B5A46', 800: '#084536', 900: '#053026',
         },
+        paper: { 50: '#FBFAF8', 100: '#F6F5F1', 200: '#EEECE6', 300: '#E4E1D9', 400: '#D3CFC4' },
         ink: { 950: '#0D110F', 900: '#141917', 850: '#1A201D', 800: '#212824', 700: '#2C3430' },
       },
       boxShadow: {
